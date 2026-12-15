@@ -1,20 +1,4 @@
-using System;
-using System.ComponentModel;
-using System.ComponentModel.DataAnnotations;
 using System.Data;
-using System.IO.Compression;
-using System.IO.Pipes;
-using System.Numerics;
-using System.Reflection.Metadata.Ecma335;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
-using System.Security.Principal;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Transactions;
-using System.Xml.Schema;
-using System.Xml.XPath;
 using AdventOfCode;
 
 namespace Day17

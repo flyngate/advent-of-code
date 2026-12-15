@@ -7,26 +7,15 @@ namespace AdventOfCode
         MaxHeap
     }
 
-    public class BinaryHeap<T>
+    public class BinaryHeap<T>(int capacity, Func<T, T, bool> isGreater, BinaryHeapType type = BinaryHeapType.MinHeap)
     {
-        T[] Elements;
+        readonly T[] Elements = new T[capacity];
         public int Length = 0;
-        Func<T, T, bool> IsGreater;
-        BinaryHeapType Type;
+        readonly Func<T, T, bool> IsGreater = isGreater;
+        readonly BinaryHeapType Type = type;
 
-        public BinaryHeap(int capacity, Func<T, T, bool> isGreater, BinaryHeapType type = BinaryHeapType.MinHeap)
-        {
-            Elements = new T[capacity];
-            IsGreater = isGreater;
-            Type = type;
-        }
-
-        bool IsInOrder(T a, T b)
-        {
-            var greater = IsGreater(a, b);
-
-            return Type == BinaryHeapType.MaxHeap ? greater : !greater;
-        }
+        bool IsInOrder(T a, T b) =>
+            Type == BinaryHeapType.MaxHeap ? IsGreater(a, b) : IsGreater(b, a);
 
         public void Add(T elem)
         {
@@ -40,10 +29,7 @@ namespace AdventOfCode
                 if (IsInOrder(Elements[nextIndex], Elements[index]))
                     break;
 
-                var t = Elements[nextIndex];
-                Elements[nextIndex] = Elements[index];
-                Elements[index] = t;
-
+                (Elements[index], Elements[nextIndex]) = (Elements[nextIndex], Elements[index]);
                 index = nextIndex;
             }
 
@@ -55,9 +41,8 @@ namespace AdventOfCode
             var result = Elements[0];
             var index = 0;
 
-            Elements[0] = Elements[Length - 1];
-
             Length--;
+            Elements[0] = Elements[Length];
 
             while (index * 2 + 1 < Length)
             {
@@ -70,24 +55,15 @@ namespace AdventOfCode
                 if (IsInOrder(Elements[index], Elements[nextIndex]))
                     break;
 
-                var t = Elements[nextIndex];
-                Elements[nextIndex] = Elements[index];
-                Elements[index] = t;
-
+                (Elements[index], Elements[nextIndex]) = (Elements[nextIndex], Elements[index]);
                 index = nextIndex;
             }
 
             return result;
         }
 
-        public T Top()
-        {
-            return Elements.First();
-        }
+        public T Top() => Elements.First();
 
-        public bool Empty()
-        {
-            return Length == 0;
-        }
+        public bool Empty() => Length == 0;
     }
 }

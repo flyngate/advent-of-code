@@ -44,7 +44,7 @@ namespace Day16
         public class Node
         {
             public string Name = "";
-            public string[] Open = new string[] { };
+            public string[] Open = [];
             public int Time = 30;
 
             public string Key

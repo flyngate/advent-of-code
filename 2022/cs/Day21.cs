@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using System.Numerics;
-using System.Linq;
 
 namespace Day21
 {

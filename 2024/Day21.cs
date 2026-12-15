@@ -64,8 +64,7 @@ public class Solution
             .ToArray();
 
         return codes
-            .Select(code => GetComplexity(code, GetSequenceForKeys(keypads, code)))
-            .Sum();
+            .Sum(code => GetComplexity(code, GetSequenceForKeys(keypads, code)));
     }
 
     long GetSequenceForKeys(Dictionary<Vec2, char>[] keypads, string code)

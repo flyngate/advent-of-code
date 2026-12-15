@@ -1,215 +1,233 @@
-using System.Text.RegularExpressions;
+namespace Day17;
 
-namespace Day17
+class Parser
 {
-    class Parser
+    public string Parse(string[] lines)
     {
-        public string Parse(string[] lines)
-        {
-            return lines[0];
-        }
+        return lines[0];
+    }
+}
+
+public class State
+{
+    public int[,] Grid;
+    public int PatternIndex = 0;
+    public int RockIndex = 0;
+    public int Height = -1;
+
+    protected State()
+    {
+        Grid = new int[0, 0];
     }
 
-    public class State
+    public State(int width, int height)
     {
-        public int[,] Grid;
-        public int PatternIndex = 0;
-        public int RockIndex = 0;
-        public int Height = -1;
+        Grid = new int[height, width];
+    }
 
-        public State(int width, int height)
+    public string GetKey()
+    {
+        var lst = new List<string>() {
+            PatternIndex.ToString(), "_", RockIndex.ToString(), "_" };
+
+        if (Height > 2)
         {
-            Grid = new int[height, width];
+            lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height, y])));
+            lst.Add("_");
+            lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 1, y])));
+            lst.Add("_");
+            lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 2, y])));
+            lst.Add("_");
+            lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 3, y])));
         }
 
-        public string GetKey()
+        return string.Concat(lst);
+    }
+
+    public State Clone()
+    {
+        var clone = new State();
+
+        clone.Grid = (int[,]) Grid.Clone();
+        clone.PatternIndex = PatternIndex;
+        clone.RockIndex = RockIndex;
+        clone.Height = Height;
+
+        return clone;
+    }
+
+    public void Print()
+    {
+        for (var i = 25; i >= 0; i--)
         {
-            var lst = new List<string>() {
-                PatternIndex.ToString(), "_", RockIndex.ToString(), "_" };
-
-            if (Height > 2)
-            {
-                lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height, y])));
-                lst.Add("_");
-                lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 1, y])));
-                lst.Add("_");
-                lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 2, y])));
-                lst.Add("_");
-                lst.Add(string.Concat(Enumerable.Range(0, 7).Select(y => Grid[Height - 3, y])));
-            }
-
-            return string.Concat(lst);
-        }
-
-        public void Print()
-        {
-            for (var i = 25; i >= 0; i--)
-            {
-                for (var j = 0; j < Grid.GetLength(1); j++)
-                    Console.Write(Grid[i, j] == 1 ? '#' : '.');
-
-                Console.WriteLine();
-            }
+            for (var j = 0; j < Grid.GetLength(1); j++)
+                Console.Write(Grid[i, j] == 1 ? '#' : '.');
 
             Console.WriteLine();
-            Console.WriteLine();
         }
+
+        Console.WriteLine();
+        Console.WriteLine();
+    }
+}
+
+class Simulation
+{
+    static int[][] Rock0 = [
+        [1, 1, 1, 1]
+    ];
+
+    static int[][] Rock1 = [ 
+        [ 0, 1, 0 ],
+        [ 1, 1, 1 ],
+        [ 0, 1, 0 ],
+        ];
+
+    static int[][] Rock2 = [
+        [0, 0, 1],
+        [0, 0, 1],
+        [1, 1, 1],
+    ];
+
+    static int[][] Rock3 = [ 
+        [ 1 ],
+        [ 1 ],
+        [ 1 ],
+        [ 1 ],
+        ];
+
+    static int[][] Rock4 = [
+        [1, 1],
+        [1, 1],
+    ];
+
+    static int[][][] Rocks = [Rock0, Rock1, Rock2, Rock3, Rock4];
+
+    string Pattern;
+
+    public Simulation(string pattern)
+    {
+        Pattern = pattern;
     }
 
-    class Simulation
+    bool TryMove(int[,] grid, int[][] rock, int x, int y)
     {
-        static int[][] Rock0 = new int[][] {
-            new int[] { 1, 1, 1, 1 },
-        };
+        if (rock.Length > x + 1)
+            return false;
 
-        static int[][] Rock1 = new int[][] {
-            new int[] { 0, 1, 0 },
-            new int[] { 1, 1, 1 },
-            new int[] { 0, 1, 0 },
-        };
-
-        static int[][] Rock2 = new int[][] {
-            new int[] { 0, 0, 1 },
-            new int[] { 0, 0, 1 },
-            new int[] { 1, 1, 1 },
-        };
-
-        static int[][] Rock3 = new int[][] {
-            new int[] { 1 },
-            new int[] { 1 },
-            new int[] { 1 },
-            new int[] { 1 },
-        };
-
-        static int[][] Rock4 = new int[][] {
-            new int[] { 1, 1 },
-            new int[] { 1, 1 },
-        };
-
-        static int[][][] Rocks = new int[][][] { Rock0, Rock1, Rock2, Rock3, Rock4 };
-
-        static int Width = 7;
-
-        string Pattern;
-
-        public Simulation(string pattern)
-        {
-            Pattern = pattern;
-        }
-
-        bool TryMove(int[,] grid, int[][] rock, int x, int y)
-        {
-            if (rock.Length > x + 1)
-                return false;
-
-            for (var i = 0; i < rock.Length; i++)
-                for (var j = 0; j < rock[0].Length; j++)
-                {
-                    if (y + j >= grid.GetLength(1) || y + j < 0 || x - i < 0)
-                        return false;
-
-                    if (rock[i][j] == 1 && grid[x - i, y + j] == 1)
-                        return false;
-                }
-
-            return true;
-        }
-
-        void Put(int[,] grid, int[][] rock, int x, int y)
-        {
-            for (var i = 0; i < rock.Length; i++)
-                for (var j = 0; j < rock[0].Length; j++)
-                    if (rock[i][j] == 1)
-                        grid[x - i, y + j] = rock[i][j];
-        }
-
-        public void Step(in State state)
-        {
-            var rock = Rocks[state.RockIndex];
-            var x = state.Height + rock.Length + 3;
-            var y = 2;
-
-            while (true)
+        for (var i = 0; i < rock.Length; i++)
+            for (var j = 0; j < rock[0].Length; j++)
             {
-                var direction = Pattern[state.PatternIndex];
-                var nextY = direction == '>' ? y + 1 : y - 1;
+                if (y + j >= grid.GetLength(1) || y + j < 0 || x - i < 0)
+                    return false;
 
-                if (TryMove(state.Grid, rock, x, nextY))
-                    y = nextY;
-
-                state.PatternIndex = (state.PatternIndex + 1) % Pattern.Length;
-
-                var nextX = x - 1;
-
-                if (TryMove(state.Grid, rock, nextX, y))
-                    x = nextX;
-                else
-                    break;
+                if (rock[i][j] == 1 && grid[x - i, y + j] == 1)
+                    return false;
             }
 
-            Put(state.Grid, rock, x, y);
-
-            state.Height = Math.Max(x, state.Height);
-            state.RockIndex = (state.RockIndex + 1) % Rocks.Length;
-        }
+        return true;
     }
 
-    public class PartOne
+    void Put(int[,] grid, int[][] rock, int x, int y)
     {
-        public long Solve(string pattern)
-        {
-            var iterations = 2022;
-            var state = new State(7, 10000);
-            var simulation = new Simulation(pattern);
-
-            for (var iteration = 0; iteration < iterations; iteration++)
-                simulation.Step(state);
-
-            return state.Height;
-        }
+        for (var i = 0; i < rock.Length; i++)
+            for (var j = 0; j < rock[0].Length; j++)
+                if (rock[i][j] == 1)
+                    grid[x - i, y + j] = rock[i][j];
     }
 
-    public class PartTwo
+    public void Step(in State state)
     {
-        public (State, int, int) FindLoop(string pattern)
-        {
-            var state = new State(7, 10000);
-            var simulation = new Simulation(pattern);
-            var loopMap = new Dictionary<string, int>();
+        var rock = Rocks[state.RockIndex];
+        var x = state.Height + rock.Length + 3;
+        var y = 2;
 
-            for (var iteration = 0; ; iteration++)
+        while (true)
+        {
+            var direction = Pattern[state.PatternIndex];
+            var nextY = direction == '>' ? y + 1 : y - 1;
+
+            if (TryMove(state.Grid, rock, x, nextY))
+                y = nextY;
+
+            state.PatternIndex = (state.PatternIndex + 1) % Pattern.Length;
+
+            var nextX = x - 1;
+
+            if (TryMove(state.Grid, rock, nextX, y))
+                x = nextX;
+            else
+                break;
+        }
+
+        Put(state.Grid, rock, x, y);
+
+        state.Height = Math.Max(x, state.Height);
+        state.RockIndex = (state.RockIndex + 1) % Rocks.Length;
+    }
+}
+
+public class PartOne
+{
+    public long Solve(string pattern)
+    {
+        var iterations = 2022;
+        var state = new State(7, 10000);
+        var simulation = new Simulation(pattern);
+
+        for (var iteration = 0; iteration < iterations; iteration++)
+            simulation.Step(state);
+
+        return state.Height;
+    }
+}
+
+public class PartTwo
+{
+    public (State, int, int, int) FindLoop(string pattern)
+    {
+        var state = new State(7, 10000);
+        var simulation = new Simulation(pattern);
+        var loopMap = new Dictionary<string, (int h, int i)>();
+        var prevState = state;
+
+        for (var iteration = 0; ; iteration++)
+        {
+            simulation.Step(state);
+
+            var key = state.GetKey();
+
+            if (loopMap.ContainsKey(key))
             {
-                simulation.Step(state);
+                var loopStart = loopMap[key].i;
+                var loopLength = iteration - loopStart;
+                var loopHeight = state.Height - loopMap[key].h;
 
-                var key = state.GetKey();
-
-                if (loopMap.ContainsKey(key))
-                    return (state, state.Height - loopMap[key], iteration);
-
-                loopMap[key] = state.Height;
+                return (prevState, loopStart, loopLength, loopHeight);
             }
+
+            loopMap[key] = (state.Height, iteration);
+            prevState = state.Clone();
         }
+    }
 
-        public long Solve(string pattern)
-        {
-            var iterations = 1000000000000L;
+    public long Solve(string pattern)
+    {
+        var iterations = 1000000000000L;
 
-            var (loopState, loopHeight, loopIteration) = FindLoop(pattern);
+        var (loopState, loopStart, loopLength, loopHeight) = FindLoop(pattern);
 
-            var result = loopState.Height + loopHeight *
-                ((iterations - loopIteration) / loopIteration);
+        var result = loopHeight * ((iterations - loopStart) / loopLength - 1);
 
-            var iterationsLeft = (int)((iterations - loopIteration) % loopIteration);
+        var iterationsLeft = (iterations - loopStart) % loopLength + 1;
 
-            var state = new State(7, 10000);
-            var simulation = new Simulation(pattern);
+        var simulation = new Simulation(pattern);
 
-            for (var iteration = 0; iteration < iterationsLeft; iteration++)
-                simulation.Step(state);
-            
-            result += state.Height;
+        for (var iteration = 0; iteration < iterationsLeft; iteration++)
+            simulation.Step(loopState);
+        
+        result += loopState.Height;
 
-            return result;
-        }
+        return result;
     }
 }

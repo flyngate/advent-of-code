@@ -1,194 +1,178 @@
 using System.Text.RegularExpressions;
-using System.Numerics;
-using System.Linq;
 
-namespace Day22
+namespace Day22;
+
+record struct Vector2(int X, int Y);
+
+public class Map
 {
-    struct Vector2
-    {
-        public int X, Y;
+    string[] Data;
+    public int Width, Height;
 
-        public Vector2(int x, int y)
-        {
-            X = x;
-            Y = y;
-        }
+    public Map(string[] data)
+    {
+        Data = data;
+        Height = data.Length;
+        Width = data.Select(line => line.Length).Max();
     }
 
-    public class Map
+    public char Get(int x, int y)
     {
-        string[] Data;
-        public int Width, Height;
+        if (x >= 0 && x < Data.Length && y >= 0 && y < Data[x].Length)
+            return Data[x][y];
+        
+        return ' ';
+    }
+}
 
-        public Map(string[] data)
+enum Facing { Up = 0, Right, Down, Left }
+
+struct Bounds { public int start, end; }
+
+class Parser
+{
+    public (Map, string) Parse(string[] lines)
+    {
+        var map = lines.TakeWhile(line => line != "").ToArray();
+        var path = lines.Last();
+
+        return (new Map(map), path);
+    }
+}
+
+public class PartOne
+{
+    Map Map;
+    string Path;
+    Bounds[] RowBounds;
+    Bounds[] ColumnBounds;
+
+    readonly Dictionary<Facing, Vector2> DiffByFacing = new Dictionary<Facing, Vector2>()
+    {
+        { Facing.Up, new Vector2(-1, 0) },
+        { Facing.Right, new Vector2(0, 1) },
+        { Facing.Down, new Vector2(1, 0) },
+        { Facing.Left, new Vector2(0, -1) }
+    };
+
+    public void FindBounds()
+    {
+        var rowBounds = new Bounds[Map.Height];
+        var columnBounds = new Bounds[Map.Width];
+
+        for (var row = 0; row < rowBounds.Length; row++)
         {
-            Data = data;
-            Height = data.Length;
-            Width = data.Select(line => line.Length).Max();
+            int index;
+
+            for (index = 0; Map.Get(row, index) == ' '; index++) ;
+
+            rowBounds[row].start = index;
+
+            for (index = columnBounds.Length - 1; Map.Get(row, index) == ' '; index--) ;
+
+            rowBounds[row].end = index;
         }
 
-        public char Get(int x, int y)
+        for (var column = 0; column < columnBounds.Length; column++)
         {
-            if (x >= 0 && x < Data.Length && y >= 0 && y < Data[x].Length)
-                return Data[x][y];
-            
-            return ' ';
+            int index;
+
+            for (index = 0; Map.Get(index, column) == ' '; index++) ;
+
+            columnBounds[column].start = index;
+
+            for (index = rowBounds.Length - 1; Map.Get(index, column) == ' '; index--) ;
+
+            columnBounds[column].end = index;
         }
+
+        RowBounds = rowBounds;
+        ColumnBounds = columnBounds;
     }
 
-    enum Facing { Up = 0, Right, Down, Left }
+    Facing NextFacing(Facing facing) =>
+        (Facing)(((int)facing + 1) % 4);
 
-    struct Bounds { public int start, end; }
+    Facing PrevFacing(Facing facing) =>
+        (Facing)(((int)facing - 1 + 4) % 4);
 
-    class Parser
+    Vector2 Move(Vector2 pos, Facing facing, int steps)
     {
-        public (Map, string) Parse(string[] lines)
+        for (; steps > 0; steps--)
         {
-            var map = lines.TakeWhile(line => line != "").ToArray();
-            var path = lines.Last();
+            Vector2 nextPos = new(
+                pos.X + DiffByFacing[facing].X,
+                pos.Y + DiffByFacing[facing].Y
+            );
 
-            return (new Map(map), path);
+            bool outsideOfMap;
+
+            try
+            {
+                outsideOfMap = Map.Get(nextPos.X, nextPos.Y) == ' ';
+            } catch (IndexOutOfRangeException)
+            {
+                outsideOfMap = true;
+            }
+
+            if (outsideOfMap)
+            {
+                if (facing == Facing.Left)
+                    nextPos.Y = RowBounds[nextPos.X].end;
+
+                if (facing == Facing.Right)
+                    nextPos.Y = RowBounds[nextPos.X].start;
+
+                if (facing == Facing.Up)
+                    nextPos.X = ColumnBounds[nextPos.Y].end;
+
+                if (facing == Facing.Down)
+                    nextPos.X = ColumnBounds[nextPos.Y].start;
+            }
+
+            if (Map.Get(nextPos.X, nextPos.Y) == '#')
+                break;
+
+            pos = nextPos;
         }
+
+        return pos;
     }
 
-    public class PartOne
+    int GetFacingScore(Facing facing)
     {
-        Map Map;
-        string Path;
-        Bounds[] RowBounds;
-        Bounds[] ColumnBounds;
+        return (int) PrevFacing(facing);
+    }
 
-        readonly Dictionary<Facing, Vector2> DiffByFacing = new Dictionary<Facing, Vector2>()
+    public int Solve((Map, string) input)
+    {
+        Map = input.Item1;
+        Path = input.Item2;
+
+        FindBounds();
+
+        var pos = new Vector2(0, RowBounds[0].start);
+        var facing = Facing.Right;
+
+        for (var index = 0; index < Path.Length;)
         {
-            { Facing.Up, new Vector2(-1, 0) },
-            { Facing.Right, new Vector2(0, 1) },
-            { Facing.Down, new Vector2(1, 0) },
-            { Facing.Left, new Vector2(0, -1) }
-        };
+            var regex = new Regex(@"^(L|R|[0-9]+)");
+            var match = regex.Match(Path.Substring(index));
 
-        public void FindBounds()
-        {
-            var rowBounds = new Bounds[Map.Height];
-            var columnBounds = new Bounds[Map.Width];
-
-            for (var row = 0; row < rowBounds.Length; row++)
+            if (match.Value == "L")
+                facing = PrevFacing(facing);
+            else if (match.Value == "R")
+                facing = NextFacing(facing);
+            else
             {
-                int index;
+                var steps = int.Parse(match.Value);
 
-                for (index = 0; Map.Get(row, index) == ' '; index++) ;
-
-                rowBounds[row].start = index;
-
-                for (index = columnBounds.Length - 1; Map.Get(row, index) == ' '; index--) ;
-
-                rowBounds[row].end = index;
+                pos = Move(pos, facing, steps);
             }
 
-            for (var column = 0; column < columnBounds.Length; column++)
-            {
-                int index;
-
-                for (index = 0; Map.Get(index, column) == ' '; index++) ;
-
-                columnBounds[column].start = index;
-
-                for (index = rowBounds.Length - 1; Map.Get(index, column) == ' '; index--) ;
-
-                columnBounds[column].end = index;
-            }
-
-            RowBounds = rowBounds;
-            ColumnBounds = columnBounds;
+            index += match.Length;
         }
 
-        Facing NextFacing(Facing facing)
-        {
-            return (Facing)(((int)facing + 1) % 4);
-        }
-
-        Facing PrevFacing(Facing facing)
-        {
-            return (Facing)(((int)facing - 1 + 4) % 4);
-        }
-
-        Vector2 Move(Vector2 pos, Facing facing, int steps)
-        {
-            for (; steps > 0; steps--)
-            {
-                Vector2 nextPos;
-
-                nextPos.X = pos.X + DiffByFacing[facing].X;
-                nextPos.Y = pos.Y + DiffByFacing[facing].Y;
-
-                var outsideOfMap = false;
-
-                try
-                {
-                    outsideOfMap = Map.Get(nextPos.X, nextPos.Y) == ' ';
-                } catch (IndexOutOfRangeException)
-                {
-                    outsideOfMap = true;
-                }
-
-                if (outsideOfMap)
-                {
-                    if (facing == Facing.Left)
-                        nextPos.Y = RowBounds[nextPos.X].end;
-
-                    if (facing == Facing.Right)
-                        nextPos.Y = RowBounds[nextPos.X].start;
-
-                    if (facing == Facing.Up)
-                        nextPos.X = ColumnBounds[nextPos.Y].end;
-
-                    if (facing == Facing.Down)
-                        nextPos.X = ColumnBounds[nextPos.Y].start;
-                }
-
-                if (Map.Get(nextPos.X, nextPos.Y) == '#')
-                    break;
-
-                pos = nextPos;
-            }
-
-            return pos;
-        }
-
-        int GetFacingScore(Facing facing)
-        {
-            return (int) PrevFacing(facing);
-        }
-
-        public int Solve((Map, string) input)
-        {
-            Map = input.Item1;
-            Path = input.Item2;
-
-            FindBounds();
-
-            var pos = new Vector2(0, RowBounds[0].start);
-            var facing = Facing.Right;
-
-            for (var index = 0; index < Path.Length;)
-            {
-                var regex = new Regex(@"^(L|R|[0-9]+)");
-                var match = regex.Match(Path.Substring(index));
-
-                if (match.Value == "L")
-                    facing = PrevFacing(facing);
-                else if (match.Value == "R")
-                    facing = NextFacing(facing);
-                else
-                {
-                    var steps = int.Parse(match.Value);
-
-                    pos = Move(pos, facing, steps);
-                }
-
-                index += match.Length;
-            }
-
-            return 1000 * (pos.X + 1) + 4 * (pos.Y + 1) + GetFacingScore(facing);
-        }
+        return 1000 * (pos.X + 1) + 4 * (pos.Y + 1) + GetFacingScore(facing);
     }
 }
